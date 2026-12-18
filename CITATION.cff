@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "Please cite this software when reusing the implementation. See the README for the associated manuscript and original measurements."
+type: software
+title: "XCDN-Bearing-Diagnosis: Cause-context disentanglement for variable-speed bearing diagnosis"
+authors:
+  - family-names: "Vásquez"
+    given-names: "Raymi"
+repository-code: "https://github.com/Raymi666/XCDN-Bearing-Diagnosis"
+keywords:
+  - bearing fault diagnosis
+  - vibration
+  - variable speed
+  - adversarial learning
+  - explainability
