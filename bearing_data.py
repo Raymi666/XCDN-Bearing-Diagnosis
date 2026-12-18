@@ -1,7 +1,11 @@
 """Ottawa bearing recordings: two-channel inputs, grouped folds and train-only scaling."""
 import argparse
 import csv
+from contextlib import nullcontext
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 
 import numpy as np
 from scipy.fft import fft, fftshift
@@ -38,20 +42,20 @@ def targets():
     return labels, folds
 
 
-def recording(path):
-    mat = loadmat(path, variable_names=["Channel_1", "Channel_2"])
+def recording(content, name):
+    mat = loadmat(BytesIO(content), variable_names=["Channel_1", "Channel_2"])
     vib, enc = (mat[k].ravel().astype(np.float64) for k in ("Channel_1", "Channel_2"))
     if enc.size != vib.size or not np.isfinite([vib, enc]).all():
-        raise ValueError(f"Invalid or misaligned channels in {path.name}")
+        raise ValueError(f"Invalid or misaligned channels in {name}")
     edges = np.flatnonzero((enc[:-1] < 2.0) & (enc[1:] >= 2.0))
     if edges.size < 2:
-        raise ValueError(f"Too few encoder pulses in {path.name}")
+        raise ValueError(f"Too few encoder pulses in {name}")
     speeds = 60.0 / (1024 * np.diff(edges / 200_000))
     # Extend the first and last valid speed to the recording boundaries.
     rpm = np.repeat(speeds, np.diff(np.r_[0, edges[1:-1], vib.size]))
     length = vib.size // 20
     if length // WIDTH != PER_RECORD:
-        raise ValueError(f"Expected 390 windows after resampling {path.name} to 10 kHz")
+        raise ValueError(f"Expected 390 windows after resampling {name} to 10 kHz")
 
     def windows(signal):
         values = resample(signal, length).astype(np.float32)[:PER_RECORD * WIDTH]
@@ -63,17 +67,35 @@ def recording(path):
     return np.stack((np.abs(spectrum[:, :WIDTH]).astype(np.float32), windows(rpm)), axis=2)
 
 
-def prepare(folder, destination):
-    paths = {}
-    for path in folder.rglob("*.mat"):
-        if path.name in paths:
-            raise ValueError(f"Ambiguous input: {path.name} occurs twice")
-        paths[path.name] = path
-    ordered = [r["source_mat_file"] for r in records()]
-    missing = sorted(set(ordered) - paths.keys())
-    if missing:
-        raise FileNotFoundError(f"Missing {len(missing)} recordings, including {missing[0]}")
-    data = np.concatenate([recording(paths[name]) for name in ordered])
+def prepare(source, destination):
+    if not source.exists():
+        raise FileNotFoundError(f"Expected an Ottawa ZIP or folder at {source}")
+    rows = records()
+    ordered = [r["source_mat_file"] for r in rows]
+    blocks = []
+    with (nullcontext(None) if source.is_dir() else ZipFile(source)) as archive:
+        files = archive.namelist() if archive else source.rglob("*.mat")
+        paths = {}
+        for entry in files:
+            name = Path(entry).name
+            if name not in ordered or "__MACOSX" in Path(entry).parts:
+                continue
+            if name in paths:
+                raise ValueError(f"Duplicate recording: {name}")
+            paths[name] = entry
+        missing = sorted(set(ordered) - paths.keys())
+        if missing:
+            raise FileNotFoundError(f"Missing {len(missing)} recordings, including {missing[0]}")
+        # Check each original file before parsing. Never unpack an archive to disk.
+        for row in rows:
+            name = row["source_mat_file"]
+            entry = paths[name]
+            with (archive.open(entry) if archive else entry.open("rb")) as stream:
+                content = stream.read(32 * 1024 * 1024)
+            if sha256(content).hexdigest() != row["sha256"]:
+                raise ValueError(f"Wrong SHA-256 for {name}. Use Ottawa dataset version 1.")
+            blocks.append(recording(content, name))
+    data = np.concatenate(blocks)
     with destination.open("xb") as out:
         np.savez(out, X=data, source_files=ordered)
     print(f"Saved {data.shape} to {destination}")
@@ -105,7 +127,7 @@ def standardize(raw, dev):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path, help="Folder with the 36 Ottawa MAT files")
+    parser.add_argument("folder", type=Path, help="ZIP or folder with the 36 Ottawa MAT files")
     parser.add_argument("--out", type=Path, default=Path("windows.npz"))
     args = parser.parse_args()
     prepare(args.folder, args.out)

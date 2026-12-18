@@ -9,13 +9,17 @@ from sklearn.metrics import f1_score, r2_score
 from sklearn.preprocessing import StandardScaler
 
 from bearing_data import load_data, standardize
-from xcdn import load_model
+from xcdn import checkpoint, load_model
 
 
 @torch.inference_mode()
-def predict(model, inputs):
+def predict_logits(model, inputs):
     batches = [model(batch)[:3] for batch in torch.from_numpy(inputs).split(64)]
-    fault, speed, adversary = [torch.cat(out).numpy() for out in zip(*batches)]
+    return tuple(torch.cat(out).numpy() for out in zip(*batches))
+
+
+def predict(model, inputs):
+    fault, speed, adversary = predict_logits(model, inputs)
     return fault.argmax(1), speed, adversary.argmax(1)
 
 
@@ -77,6 +81,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.refit and args.weights is None:
         parser.error("Specify the new checkpoint using --weights for --refit")
-    weights = args.weights or Path(f"{args.variant}_fold{args.fold}.pth")
+    weights = args.weights or checkpoint(args.variant, args.fold)
     torch.set_num_threads(2)
     evaluate(args.data, weights, args.variant, args.fold, refit=args.refit, audit=args.probes)

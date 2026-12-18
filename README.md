@@ -4,15 +4,61 @@
 
 Research code for *Explainable Cause–Context Disentanglement Network for Bearing Fault Diagnosis under Variable-Speed Conditions*, by Raymi Vásquez, Viviana Meruane and Enrique López.
 
-## Start in 10 seconds
+## Quick start
 
-From this folder, with Python 3.10 or 3.11:
+The repository includes **eight trained checkpoints**: XCDN and the Shared control for folds 0 through 3. No training, GPU, or separate weights download is needed. The repository is private: use an account with access. Select **Code > Download ZIP**, extract it, and open a terminal in the folder containing this README. Alternatively:
+
+```bash
+git clone https://github.com/Raymi666/XCDN-Bearing-Diagnosis.git
+cd XCDN-Bearing-Diagnosis
+```
+
+Use a fresh **Python 3.10** environment. Tested on macOS (Apple silicon) using CPU inference. On macOS or Linux with Python 3.10 installed:
+
+```bash
+python3.10 -m venv .venv
+source .venv/bin/activate
+```
+
+On Windows (Command Prompt), use these two lines instead:
+
+```bat
+py -3.10 -m venv .venv
+.venv\Scripts\activate.bat
+```
+
+Then, on either platform:
+
+```bash
+python -m pip install -r requirements.txt
+python -m unittest -v
+```
+
+Expect **8 tests, OK**. These tests verify the SHA-256 of each checkpoint and run all eight networks on a synthetic input. This is a software check, not a measurement of diagnostic performance.
+
+### Reproduce the study with real recordings
+
+1. Already have the Ottawa recordings? Use your existing ZIP or folder. Otherwise open [Huang and Baddour, Mendeley Data, version 1](https://data.mendeley.com/datasets/v43hmbwxpm/1) and click **Download All** (458 MB). This is the 36-record version, DOI 10.17632/v43hmbwxpm.1. The measurements are distributed separately by their authors under CC BY 4.0.
+2. Put the data ZIP, named `v43hmbwxpm-1.zip`, in this folder. Do not extract it. Alternatively, replace the filename below with a quoted path to the ZIP or a folder containing the MAT files.
+3. Run the following from the repository root:
+
+```bash
+python reproduce.py --raw v43hmbwxpm-1.zip
+```
+
+The program checks the 36 original files against [record_split.csv](record_split.csv), prepares `windows.npz`, and evaluates the eight bundled models. Expect **PASS: 8/8 checkpoints verified for fault diagnosis and RPM regression.** This covers predicted class counts per recording, test accuracy, macro-F1, RPM regression R2 (absolute tolerance 0.000005) and both reference-fold masking counts. No probes, training or explanations run in this step.
+
+The RPM-bin adversary is checked separately. In a fresh CPU installation, XCDN fold 1 returned 814 correct speed bins against 813 archived, out of 3,510. Two nearly tied speed-bin decisions across folds 1 and 2 changed between builds of PyTorch 2.10.0. Neither changed fault diagnosis. The verifier prints any differing hit count, and fails if it cannot be accounted for by near-ties between the true bin and its strongest rival (relative tolerance 0.00001, absolute 0.000001). Run `python reproduce.py --strict` to fail on **any** hit-count difference.
+
+To replay from the existing cache, run `python reproduce.py` with no arguments. To rebuild without overwriting an existing cache, use `--raw v43hmbwxpm-1.zip --data new_windows.npz`. If a file is missing or a hash differs, check the dataset version, filenames and completeness of the download. Do not edit the expected hashes.
+
+### Inspect the archived results without any installation
 
 ```bash
 python demo.py
 ```
 
-No packages, data download, GPU or weights are needed. This recomputes diagnosis metrics from **archived prediction counts** by recording. It does not run the network. For confusion matrices and individual recordings, open [inspection.ipynb](inspection.ipynb) in Jupyter. In Colab, upload the notebook and the three CSV files it reads to the same runtime.
+This standard-library example recomputes metrics from **archived prediction counts**, not from network inference. For confusion matrices and individual recordings, open [inspection.ipynb](inspection.ipynb) in Jupyter. In Colab, upload the notebook and the three CSV files it reads to the same runtime.
 
 | Model | Mean macro-F1 | Sample SD | Errors / 14,040 |
 |:--|--:|--:|--:|
@@ -32,36 +78,21 @@ Each fold tests nine complete recordings, three per class. Each recording contri
 
 The Shared control routes the same full code to all heads and **retains the adversary**. It is not a no-adversary experiment. The reference network uses 16 latent coordinates (8 + 8); the other XCDN folds use 32 (16 + 16).
 
-## Run on the recordings
+## Preprocessing and conventional controls
 
-Install the tested dependencies in a clean environment. The commands below use a POSIX shell. On Windows, activate with `.venv\\Scripts\\activate`.
+After creating the cache above, run `python controls.py --fold 0` to fit the conventional classifiers. For preprocessing alone, use `python bearing_data.py v43hmbwxpm-1.zip` instead of the full replay on the first run.
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m unittest -v
-```
-
-Download and extract the [original bearing dataset by Huang and Baddour](https://data.mendeley.com/datasets/v43hmbwxpm). Supply the directory containing the 36 MAT files named in [record_split.csv](record_split.csv). Raw signals are not redistributed here.
-
-```bash
-python bearing_data.py /path/to/ottawa
-python controls.py --fold 0
-```
-
-The first command creates `windows.npz` without overwriting an existing file. The two inputs are resampled from 200 kHz to 10 kHz. Each 256-sample vibration window is resampled to 512 points before the FFT; the first 256 magnitudes after the frequency shift are retained. These are not the usual one-sided FFT bins. The RPM trace remains in the time domain. Class labels: 0 healthy, 1 inner race, 2 outer race.
+The two inputs are resampled from 200 kHz to 10 kHz. Each 256-sample vibration window is resampled to 512 points before the FFT; the first 256 magnitudes after the frequency shift are retained. These are not the usual one-sided FFT bins. The RPM trace remains in the time domain. Class labels: 0 healthy, 1 inner race, 2 outer race.
 
 The conventional controls fit scaling and 32-component PCA on development data only. The 384-feature check drops the first 128 vibration magnitudes while retaining all RPM samples.
 
-### Replay the original networks
+### Evaluate an individual model or refit the probes
 
-Original checkpoints are separate from the source code and available from the corresponding author on request. Extract them next to the scripts or pass `--weights PATH`. Every study checkpoint is checked against its SHA-256 in [final_models.csv](final_models.csv) before tensor loading. The fold and architecture must match. Use the same recording manifest for both variants.
+From the same folder with `windows.npz` available, select a variant and fold. The original [checkpoints](checkpoints/) are loaded automatically. Each file is checked against [final_models.csv](final_models.csv) before tensor loading. The fold and architecture must match.
 
 ```bash
 python evaluate.py --fold 0 --probes
 python evaluate.py --variant Shared --fold 0
-for fold in 0 1 2 3; do python evaluate.py --fold "$fold"; done
 ```
 
 For XCDN fold 0, expect 3,507 correct diagnoses out of 3,510. Masking vibration leaves 1,290 correct; masking RPM leaves 3,384. Masking sets a channel to its development-set mean after standardization, without changing weights or speed targets.

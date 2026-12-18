@@ -4,6 +4,8 @@ __pycache__/
 .DS_Store
 *.mat
 *.pth
+!/checkpoints/XCDN_fold[0-3].pth
+!/checkpoints/Shared_fold[0-3].pth
 *.pt
 *.npz
 *.zip

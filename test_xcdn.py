@@ -1,4 +1,4 @@
-"""Small CPU checks; no study data, checkpoints or training required."""
+"""Small CPU checks using the bundled checkpoints, without raw data or training."""
 import unittest
 from statistics import mean
 
@@ -7,11 +7,38 @@ import torch
 
 from bearing_data import standardize, targets
 from demo import scores
+from reproduce import check_adversary
 from train import joint_loss, reversal
-from xcdn import configuration, Reverse, XCDN
+from xcdn import checkpoint, configuration, load_model, Reverse, XCDN
 
 
 class StudyTests(unittest.TestCase):
+    def test_adversary_differences_are_explicit(self):
+        y = np.array([1])
+        near = np.array([[1.0, 1.0000005]])
+        self.assertIsNone(check_adversary(near, y, 1.0))
+        self.assertIn("reference 0/1", check_adversary(near, y, 0.0))
+        with self.assertRaises(AssertionError):
+            check_adversary(near, y, 0.0, strict=True)
+        with self.assertRaises(AssertionError):
+            check_adversary(np.array([[1.0, 2.0]]), y, 0.0)
+
+    @torch.inference_mode()
+    def test_all_checkpoints(self):
+        x = torch.linspace(-1, 1, 2 * 256).reshape(1, 2, 256)
+        for variant in ("XCDN", "Shared"):
+            for fold in range(4):
+                with self.subTest(variant=variant, fold=fold):
+                    model = load_model(checkpoint(variant, fold), variant, fold)
+                    outputs = model(x, reconstruct=True)
+                    self.assertEqual([tuple(t.shape) for t in outputs],
+                                     [(1, 3), (1,), (1, 4), (1, 2, 256)])
+                    self.assertTrue(all(t.isfinite().all() for t in outputs))
+
+    def test_mismatched_checkpoint_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Expected the study checkpoint"):
+            load_model(checkpoint("Shared", 0), "XCDN", 0)
+
     def test_diagnosis(self):
         results = {m: (round(mean(f), 4), n) for m, f, n in scores()}
         self.assertEqual(results["XCDN"], (0.9984, 23))

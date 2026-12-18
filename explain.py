@@ -10,7 +10,7 @@ import shap
 
 from bearing_data import load_data, standardize
 from evaluate import extract_codes
-from xcdn import load_model
+from xcdn import checkpoint, load_model
 
 
 def attribute(head, codes, labels, method, indices):
@@ -69,7 +69,7 @@ def explain(path, weights, method):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("windows.npz"))
-    parser.add_argument("--weights", type=Path, default=Path("XCDN_fold0.pth"))
+    parser.add_argument("--weights", type=Path, default=checkpoint("XCDN", 0))
     parser.add_argument("--method", choices=["IG", "SHAP"], default="IG")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()

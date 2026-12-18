@@ -11,6 +11,10 @@ from torch.nn import functional as F
 ROOT = Path(__file__).resolve().parent
 
 
+def checkpoint(variant, fold):
+    return ROOT / "checkpoints" / f"{variant}_fold{fold}.pth"
+
+
 def configuration(variant, fold):
     with (ROOT / "final_models.csv").open(newline="") as stream:
         for row in csv.DictReader(stream):
