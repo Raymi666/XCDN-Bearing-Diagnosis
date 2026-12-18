@@ -44,7 +44,7 @@ def scores():
 
 if __name__ == "__main__":
     print("Archived test predictions | 36 recordings | 14,040 windows | no training")
-    print(f"{'Model':<17}  Fold 0  Fold 1  Fold 2  Fold 3    Mean      SD  Errors")
+    print(f"{'Method':<17}  Fold 0  Fold 1  Fold 2  Fold 3    Mean      SD  Errors")
     for method, values, errors in scores():
         print(f"{method:<17}", *(f"{v:7.4f}" for v in values),
               f"{mean(values):7.4f} {stdev(values):7.4f} {errors:7d}")

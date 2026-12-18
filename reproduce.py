@@ -1,4 +1,4 @@
-"""Run all eight original checkpoints on the 36 Ottawa recordings, on CPU."""
+"""Evaluate XCDN and the Shared control across four outer folds on CPU."""
 import argparse
 from pathlib import Path
 
@@ -68,8 +68,8 @@ def replay(path, strict=False):
                     target = {"vibration": 1290, "rpm": 3384}[channel]
                     np.testing.assert_equal(hits, target)
                     print(f"  Mask {channel}: {hits} correct, RPM MSE {mse:.6f}")
-    print("PASS: 8/8 checkpoints verified for fault diagnosis and RPM regression.")
-    print(f"RPM adversary: {8 - warnings}/8 exact hit counts; warnings: {warnings}.")
+    print("PASS: XCDN and Shared verified across 4 folds each for fault diagnosis and RPM regression.")
+    print(f"RPM adversary: exact hit counts in {8 - warnings}/8 runs; warnings: {warnings}.")
 
 
 if __name__ == "__main__":

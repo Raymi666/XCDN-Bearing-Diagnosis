@@ -6,7 +6,16 @@ Research code for *Explainable Cause–Context Disentanglement Network for Beari
 
 ## Quick start
 
-The repository includes **eight trained checkpoints**: XCDN and the Shared control for folds 0 through 3. No training, GPU, or separate weights download is needed. The repository is private: use an account with access. Select **Code > Download ZIP**, extract it, and open a terminal in the folder containing this README. Alternatively:
+The study compares **XCDN, the proposed model, with Shared, its shared-code control**. Both use the same four outer folds (0–3). Each training run produces one checkpoint (a file containing learned weights), for a total of eight files.
+
+| Configuration | Latent representation | Checkpoints |
+|:--|:--|:--|
+| XCDN (proposed) | Separate diagnostic and contextual codes | 4, one per fold |
+| Shared (control) | One code shared by all heads | 4, one per fold |
+
+Both configurations retain the RPM adversary. The conventional classifiers and post hoc probes are separate analyses and are not included in the [eight checkpoint files](checkpoints/).
+
+No training, GPU, or separate weights download is needed. The repository is private: use an account with access. Select **Code > Download ZIP**, extract it, and open a terminal in the folder containing this README. Alternatively:
 
 ```bash
 git clone https://github.com/Raymi666/XCDN-Bearing-Diagnosis.git
@@ -34,7 +43,7 @@ python -m pip install -r requirements.txt
 python -m unittest -v
 ```
 
-Expect **8 tests, OK**. These tests verify the SHA-256 of each checkpoint and run all eight networks on a synthetic input. This is a software check, not a measurement of diagnostic performance.
+Expect **8 tests, OK**. The tests verify each checkpoint's SHA-256 and run both configurations on a synthetic input using each fold's weights. This is a software check, not a measurement of diagnostic performance.
 
 ### Reproduce the study with real recordings
 
@@ -46,7 +55,7 @@ Expect **8 tests, OK**. These tests verify the SHA-256 of each checkpoint and ru
 python reproduce.py --raw v43hmbwxpm-1.zip
 ```
 
-The program checks the 36 original files against [record_split.csv](record_split.csv), prepares `windows.npz`, and evaluates the eight bundled models. Expect **PASS: 8/8 checkpoints verified for fault diagnosis and RPM regression.** This covers predicted class counts per recording, test accuracy, macro-F1, RPM regression R2 (absolute tolerance 0.000005) and both reference-fold masking counts. No probes, training or explanations run in this step.
+The program checks the 36 original files against [record_split.csv](record_split.csv), prepares `windows.npz`, and evaluates XCDN and Shared on the same four test folds. Expect **PASS: XCDN and Shared verified across 4 folds each for fault diagnosis and RPM regression.** This covers predicted class counts per recording, test accuracy, macro-F1, RPM regression R2 (absolute tolerance 0.000005) and both reference-fold masking counts. No probes, training or explanations run in this step.
 
 The RPM-bin adversary is checked separately. In a fresh CPU installation, XCDN fold 1 returned 814 correct speed bins against 813 archived, out of 3,510. Two nearly tied speed-bin decisions across folds 1 and 2 changed between builds of PyTorch 2.10.0. Neither changed fault diagnosis. The verifier prints any differing hit count, and fails if it cannot be accounted for by near-ties between the true bin and its strongest rival (relative tolerance 0.00001, absolute 0.000001). Run `python reproduce.py --strict` to fail on **any** hit-count difference.
 
@@ -60,7 +69,7 @@ python demo.py
 
 This standard-library example recomputes metrics from **archived prediction counts**, not from network inference. For confusion matrices and individual recordings, open [inspection.ipynb](inspection.ipynb) in Jupyter. In Colab, upload the notebook and the three CSV files it reads to the same runtime.
 
-| Model | Mean macro-F1 | Sample SD | Errors / 14,040 |
+| Method | Mean macro-F1 | Sample SD | Errors / 14,040 |
 |:--|--:|--:|--:|
 | XCDN | 0.9984 | 0.0016 | 23 |
 | Shared code | 0.9986 | 0.0013 | 19 |
@@ -86,7 +95,7 @@ The two inputs are resampled from 200 kHz to 10 kHz. Each 256-sample vibration w
 
 The conventional controls fit scaling and 32-component PCA on development data only. The 384-feature check drops the first 128 vibration magnitudes while retaining all RPM samples.
 
-### Evaluate an individual model or refit the probes
+### Evaluate one configuration and fold or refit the probes
 
 From the same folder with `windows.npz` available, select a variant and fold. The original [checkpoints](checkpoints/) are loaded automatically. Each file is checked against [final_models.csv](final_models.csv) before tensor loading. The fold and architecture must match.
 
@@ -109,7 +118,7 @@ python explain.py --method SHAP --out shap.csv
 
 The outputs are mean absolute contributions by latent coordinate, not raw-signal attributions. Integrated Gradients uses a zero baseline and 64 steps; the categorical targets are logits. Kernel SHAP uses probabilities, a zero background and 200 coalition samples for 300 test windows per head. Head-specific samples are drawn sequentially from seed 123. Both methods explain standardized mean speed for the regressor. Numerical results can vary; do not compare attribution magnitudes across output scales.
 
-### Fit a new model (optional, compute-intensive)
+### Retrain one configuration (optional, compute-intensive)
 
 ```bash
 python train.py --fold 0 --out runs/refit0.pth
@@ -120,7 +129,7 @@ This is a reimplementation of the final fit with the selected hyperparameters, n
 
 ## Scope and citation
 
-The prediction counts, split identifiers and score tables are derived from the study runs. The study uses one reference fold and three additional folds, not five. The CPU replay from the raw recordings matched the archived fault predictions for all eight neural checkpoints and all conventional controls in the tested environment. No new training results are included.
+The prediction counts, split identifiers and score tables are derived from the study runs. Fold 0 is the reference fold. In the tested environment, CPU replay from the raw recordings matched the archived fault predictions for XCDN, Shared and the conventional classifiers across all four folds. No new training results are included.
 
 Software citation metadata: [CITATION.cff](CITATION.cff). Please cite the original measurements separately. The preceding [LATAM-SHM conference contribution](https://doi.org/10.58286/32435) is distinct from this manuscript and software.
 
