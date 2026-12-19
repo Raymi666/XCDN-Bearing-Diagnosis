@@ -15,7 +15,7 @@ The study compares **XCDN, the proposed model, with Shared, its shared-code cont
 
 Both configurations retain the RPM adversary. The conventional classifiers and post hoc probes are separate analyses and are not included in the [eight checkpoint files](checkpoints/).
 
-No training, GPU, or separate weights download is needed. The repository is private: use an account with access. Select **Code > Download ZIP**, extract it, and open a terminal in the folder containing this README. Alternatively:
+No training, GPU, or separate weights download is needed. Select **Code > Download ZIP**, extract it, and open a terminal in the folder containing this README. Alternatively:
 
 ```bash
 git clone https://github.com/Raymi666/XCDN-Bearing-Diagnosis.git
@@ -133,4 +133,4 @@ The prediction counts, split identifiers and score tables are derived from the s
 
 Software citation metadata: [CITATION.cff](CITATION.cff). Please cite the original measurements separately. The preceding [LATAM-SHM conference contribution](https://doi.org/10.58286/32435) is distinct from this manuscript and software.
 
-**Private review draft.** No public release or redistribution license has been issued. For proposed changes, include the fold, variant, environment and a minimal test. Keep checkpoint-specific results separate from new experiments.
+No redistribution license has been issued. For proposed changes, include the fold, variant, environment and a minimal test. Keep checkpoint-specific results separate from new experiments.
